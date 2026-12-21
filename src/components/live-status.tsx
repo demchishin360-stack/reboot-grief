@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { SERVER_ADDRESS, type ServerStatus } from "@/lib/server-config";
@@ -59,11 +59,11 @@ export function HeroStatus({ initial }: { initial: ServerStatus }) {
     <div className="server-pill">
       <span className={`server-dot${s.online ? "" : " offline"}`} />
       <span className={`server-label${s.online ? "" : " offline"}`}>
-        {s.online ? "РћРЅР»Р°Р№РЅ" : "РћС„Р»Р°Р№РЅ"}
+        {s.online ? "Онлайн" : "Офлайн"}
       </span>
       <span className="server-ip">{SERVER_ADDRESS}</span>
       <span className="server-count">
-        {s.online ? `${formatCount(s.players)} РёРіСЂРѕРєРѕРІ` : "РЅРµС‚ РґР°РЅРЅС‹С…"}
+        {s.online ? `${formatCount(s.players)} игроков` : "нет данных"}
       </span>
     </div>
   );
@@ -71,7 +71,7 @@ export function HeroStatus({ initial }: { initial: ServerStatus }) {
 
 export function StatOnlineValue({ initial }: { initial: ServerStatus }) {
   const s = useStatus(initial);
-  if (!s.online) return <>{current ? "вЂ”" : "..."}</>;
+  if (!s.online) return <>{current ? "—" : "..."}</>;
   return <>{formatCount(s.players)}</>;
 }
 
@@ -90,7 +90,7 @@ export function ModeOnline({
   return (
     <span className="mode-online">
       <span className={`server-dot small${s.online ? "" : " offline"}`} />
-      {perMode ? formatCount(mode.online as number) : s.online ? "РѕРЅР»Р°Р№РЅ" : fallback}
+      {perMode ? formatCount(mode.online as number) : s.online ? "онлайн" : fallback}
     </span>
   );
 }
@@ -126,8 +126,7 @@ export function CopyIpButton({
         }
       }}
     >
-      <span className="btn-icon">{copied ? "вњ“" : "в§‰"}</span> {copied ? "РЎРєРѕРїРёСЂРѕРІР°РЅРѕ" : label}
+      <span className="btn-icon">{copied ? "✓" : "⧉"}</span> {copied ? "Скопировано" : label}
     </button>
   );
 }
-
