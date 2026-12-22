@@ -1,4 +1,4 @@
-﻿import { getServerStatus } from "@/lib/status";
+import { getServerStatus } from "@/lib/status";
 import { SERVER_ADDRESS } from "@/lib/server-config";
 import { CopyIpButton, HeroStatus, ModeOnline, StatOnlineValue } from "@/components/live-status";
 
@@ -8,17 +8,19 @@ export const revalidate = 0;
 const modes = [
   {
     id: "grief",
-    tag: "Выживание",
+    tag: "PVP / Выживание",
     title: "ГРИФ",
-    desc: "Классическое выживание с рейдами, экономикой и свободой действий. Строй базу, собирай ресурсы и доминируй.",
+    desc: "Классическое выживание с рейдами, захватом территорий и экономикой. Строй, развивайся и доминируй.",
+    href: "https://t.me/BalaganReizeka",
     fallback: "—",
-    color: "#5fd36a",
+    color: "#f0c44c",
   },
   {
     id: "anarchy",
-    tag: "PvP",
+    tag: "Хардкор",
     title: "АНАРХИЯ",
     desc: "Никаких правил. Полная свобода, хардкорные бои и настоящий хаос для тех, кто не боится риска.",
+    href: "https://t.me/BalaganReizeka",
     fallback: "—",
     color: "#ff7a5c",
   },
@@ -27,7 +29,8 @@ const modes = [
     tag: "Мини-игры",
     title: "DUELS",
     desc: "Честные дуэли, рейтинги и турниры. Докажи, что ты лучший боец на сервере.",
-    fallback: "—",
+    href: "https://t.me/BalaganReizeka",
+    fallback: "Скоро будет!",
     color: "#7aa7ff",
   },
 ] as const;
@@ -35,18 +38,18 @@ const modes = [
 const steps = [
   {
     num: "01",
-    title: "Купи лицензию",
-    desc: "Подойдёт любая лицензия Minecraft Java Edition. Пиратки не поддерживаются.",
+    title: "Скачай лаунчер",
+    desc: "Загрузи любой лаунчер для Minecraft Java Edition, например TLauncher. Лицензия для игры не нужна.",
   },
   {
     num: "02",
     title: "Добавь сервер",
-    desc: "Запусти Minecraft 1.16.5–1.20+ и добавь наш IP в список серверов.",
+    desc: "Запусти Minecraft версии 1.16.5–1.21.11 и добавь наш IP в список серверов.",
   },
   {
     num: "03",
-    title: "Начни играть",
-    desc: "Заходи, регистрируйся командой и погружайся в мир без ограничений.",
+    title: "Заходи и играй",
+    desc: "Подключайся к серверу, зарегистрируйся командой /register и начни приключение.",
   },
 ];
 
@@ -59,19 +62,9 @@ const features = [
 
 const news = [
   {
-    date: "18 дек 2026",
-    title: "Глобальное обновление сезонов",
-    desc: "Новая карта, переработанная экономика и свежий вайп на режиме Гриф.",
-  },
-  {
-    date: "12 дек 2026",
-    title: "Турнир по PvP — приз 50 000 ₽",
-    desc: "Регистрация открыта. Собери команду и сразись за главный приз сезона.",
-  },
-  {
-    date: "05 дек 2026",
-    title: "Новогодний ивент уже на сервере",
-    desc: "Праздничные квесты, подарки и уникальные декорации ждут тебя.",
+    date: "21 дек 2026",
+    title: "Запущен сервер",
+    desc: "Сегодня сервер впервые открыт. Следите за новостями, чтобы не пропустить изменения.",
   },
 ];
 
@@ -81,8 +74,8 @@ export default async function Home() {
   const stats = [
     { key: "online", value: <StatOnlineValue initial={initial} />, label: "Игроков онлайн" },
     { key: "uptime", value: "24/7", label: "Стабильная работа" },
-    { key: "years", value: "5 лет", label: "Серверу доверяют" },
-    { key: "lags", value: "0%", label: "Лагов и вайпов" },
+    { key: "years", value: "1 год", label: "Серверу доверяют" },
+    { key: "lags", value: "0%", label: "Лагов" },
   ] as const;
 
   return (
@@ -100,9 +93,10 @@ export default async function Home() {
             <a href="#start">Как начать</a>
             <a href="#features">Почему мы</a>
             <a href="#news">Новости</a>
+            <a href="#contacts">Контакты</a>
           </nav>
-          <a className="btn btn-primary btn-small" href="#start">
-            Начать играть
+          <a className="btn btn-primary btn-small" href="/profile">
+            Профиль
           </a>
         </div>
       </header>
@@ -112,6 +106,10 @@ export default async function Home() {
           <div className="hero-glow hero-glow-left" />
           <div className="hero-glow hero-glow-right" />
           <div className="container hero-inner">
+            <p className="season-badge">
+              <span className="season-badge-icon" aria-hidden="true">❄</span>
+              Зимний сезон
+            </p>
             <h1 className="display hero-title">
               ТВОЙ МИР.
               <br />
@@ -130,6 +128,20 @@ export default async function Home() {
             <div className="hero-server">
               <HeroStatus initial={initial} />
             </div>
+          </div>
+          <div className="hero-garland" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
           </div>
         </section>
 
@@ -166,12 +178,18 @@ export default async function Home() {
                       <span className="mode-tag-dot" style={{ background: m.color }} />
                       {m.tag}
                     </span>
-                    <ModeOnline initial={initial} modeId={m.id} fallback={m.fallback} />
+                    {m.id === "duels" ? (
+                      <span className="mode-online">{m.fallback}</span>
+                    ) : (
+                      <ModeOnline initial={initial} modeId={m.id} fallback={m.fallback} />
+                    )}
                   </div>
                   <h3 className="display mode-title">{m.title}</h3>
                   <p className="mode-desc">{m.desc}</p>
                   <div className="mode-footer">
-                    <span className="mode-link">Подробнее →</span>
+                    <a className="mode-link" href={m.href} target="_blank" rel="noreferrer">
+                      Подробнее →
+                    </a>
                   </div>
                 </article>
               ))}
@@ -263,9 +281,52 @@ export default async function Home() {
           </div>
         </section>
 
+        <section className="section" id="contacts">
+          <div className="container">
+            <div className="section-head center">
+              <p className="section-label">Контакты</p>
+              <h2 className="display section-title">
+                ОСТАВАЙСЯ <span className="text-accent">С НАМИ</span>
+              </h2>
+              <p className="section-desc">
+                Новости сервера и ответы на твои вопросы — в нашем Telegram.
+              </p>
+            </div>
+            <div className="contacts-grid">
+              <a
+                className="card contact-card"
+                href="https://t.me/BalaganReizeka"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <div className="contact-icon">TG</div>
+                <div className="contact-body">
+                  <h3 className="contact-title">Telegram-канал</h3>
+                  <p className="contact-value">@BalaganReizeka</p>
+                  <p className="contact-desc">Новости, ивенты и розыгрыши.</p>
+                </div>
+              </a>
+              <a
+                className="card contact-card"
+                href="https://t.me/hdythdke"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <div className="contact-icon">✉</div>
+                <div className="contact-body">
+                  <h3 className="contact-title">Прямая связь</h3>
+                  <p className="contact-value">@hdythdke</p>
+                  <p className="contact-desc">Вопросы по серверу и сотрудничеству.</p>
+                </div>
+              </a>
+            </div>
+          </div>
+        </section>
+
         <section className="cta">
           <div className="container cta-inner">
             <div>
+              <p className="cta-kicker">Встречай Новый год на RebootGrief</p>
               <h2 className="display cta-title">ГОТОВ НАЧАТЬ?</h2>
               <p className="cta-desc">
                 Присоединяйся к тысячам игроков прямо сейчас. Первый вход займёт
@@ -289,12 +350,12 @@ export default async function Home() {
               </span>
             </div>
             <p className="footer-copy">© 2026 RebootGrief. Не связан с Mojang AB.</p>
+            <p className="footer-note">С Новым годом!</p>
           </div>
           <div className="footer-links">
-            <a href="#">Discord</a>
-            <a href="#">Telegram</a>
-            <a href="#">ВКонтакте</a>
-            <a href="#">Правила</a>
+            <a href="https://t.me/BalaganReizeka" target="_blank" rel="noreferrer">Telegram</a>
+            <a href="https://t.me/hdythdke" target="_blank" rel="noreferrer">Прямая связь</a>
+            <a href="#contacts">Контакты</a>
           </div>
         </div>
       </footer>
