@@ -1,21 +1,42 @@
 import { SERVER_ADDRESS, MODES, type ServerStatus } from "./server-config";
 
-type McSrvResponse = {
+type HostStatus = { online: boolean; players: number; max: number };
+
+type StatusResponse = {
   online?: boolean;
   players?: { online?: number; max?: number };
 };
 
-async function fetchOne(host: string): Promise<{ online: boolean; players: number; max: number }> {
-  const res = await fetch(`https://api.mcsrvstat.us/3/${encodeURIComponent(host)}`, {
+const SOURCES = [
+  "https://api.mcstatus.io/v2/status/java/",
+  "https://api.mcsrvstat.us/3/",
+];
+
+async function fetchFrom(source: string, host: string): Promise<HostStatus> {
+  const res = await fetch(`${source}${encodeURIComponent(host)}`, {
     cache: "no-store",
+    signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error(`status ${res.status}`);
-  const data = (await res.json()) as McSrvResponse;
+  const data = (await res.json()) as StatusResponse;
+  if (typeof data.online !== "boolean") throw new Error("unexpected status response");
   return {
-    online: data.online === true,
+    online: data.online,
     players: typeof data.players?.online === "number" ? data.players.online : 0,
     max: typeof data.players?.max === "number" ? data.players.max : 0,
   };
+}
+
+async function fetchOne(host: string): Promise<HostStatus> {
+  let lastError: unknown;
+  for (const source of SOURCES) {
+    try {
+      return await fetchFrom(source, host);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 export async function getServerStatus(): Promise<ServerStatus> {
@@ -23,7 +44,7 @@ export async function getServerStatus(): Promise<ServerStatus> {
   const unique = Array.from(new Set(hosts));
 
   const results = await Promise.allSettled(unique.map((h) => fetchOne(h)));
-  const byHost = new Map<string, { online: boolean; players: number; max: number }>();
+  const byHost = new Map<string, HostStatus>();
   unique.forEach((h, i) => {
     const r = results[i];
     if (r.status === "fulfilled") byHost.set(h, r.value);

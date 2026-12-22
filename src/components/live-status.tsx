@@ -27,7 +27,7 @@ function ensurePolling(initial: ServerStatus) {
   if (started || typeof window === "undefined") return;
   started = true;
   void load();
-  setInterval(load, 60000);
+  setInterval(load, 30000);
   window.addEventListener("focus", () => void load());
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void load();
@@ -51,6 +51,14 @@ function formatCount(n: number): string {
   return n.toLocaleString("ru-RU");
 }
 
+const pluralRules = new Intl.PluralRules("ru-RU");
+
+function playersLabel(n: number): string {
+  const form = pluralRules.select(n);
+  const word = form === "one" ? "игрок" : form === "few" ? "игрока" : "игроков";
+  return `${formatCount(n)} ${word}`;
+}
+
 export function HeroStatus({ initial }: { initial: ServerStatus }) {
   const s = useStatus(initial);
   return (
@@ -61,7 +69,7 @@ export function HeroStatus({ initial }: { initial: ServerStatus }) {
       </span>
       <span className="server-ip">{SERVER_ADDRESS}</span>
       <span className="server-count">
-        {s.online ? `${formatCount(s.players)} игроков` : "нет данных"}
+        {s.online ? playersLabel(s.players) : "нет данных"}
       </span>
     </div>
   );
