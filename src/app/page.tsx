@@ -74,7 +74,7 @@ export default async function Home() {
   const stats = [
     { key: "online", value: <StatOnlineValue initial={initial} />, label: "Игроков онлайн" },
     { key: "uptime", value: "24/7", label: "Стабильная работа" },
-    { key: "years", value: "1 год", label: "Серверу доверяют" },
+    { key: "years", value: "1 месяц", label: "Серверу доверяют" },
     { key: "lags", value: "0%", label: "Лагов" },
   ] as const;
 
