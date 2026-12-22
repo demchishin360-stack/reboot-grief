@@ -8,7 +8,6 @@ type McSrvResponse = {
 async function fetchOne(host: string): Promise<{ online: boolean; players: number; max: number }> {
   const res = await fetch(`https://api.mcsrvstat.us/3/${encodeURIComponent(host)}`, {
     cache: "no-store",
-    headers: { "User-Agent": "RebootGrief-Website/1.0" },
   });
   if (!res.ok) throw new Error(`status ${res.status}`);
   const data = (await res.json()) as McSrvResponse;
@@ -31,7 +30,7 @@ export async function getServerStatus(): Promise<ServerStatus> {
   });
 
   const main = byHost.get(SERVER_ADDRESS) ?? Array.from(byHost.values())[0] ?? null;
-  const allDown = byHost.size === 0;
+  if (byHost.size === 0) throw new Error("status unavailable");
 
   const modes = MODES.map((m) => {
     const host = m.host ?? SERVER_ADDRESS;
@@ -41,7 +40,7 @@ export async function getServerStatus(): Promise<ServerStatus> {
   });
 
   return {
-    online: main ? main.online : !allDown ? true : false,
+    online: main ? main.online : true,
     players: main ? main.players : 0,
     max: main ? main.max : 0,
     modes,

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SERVER_ADDRESS, type ServerStatus } from "@/lib/server-config";
+import { getServerStatus } from "@/lib/status";
 
 type Listener = (s: ServerStatus) => void;
 let current: ServerStatus | null = null;
@@ -15,10 +16,7 @@ function notify(s: ServerStatus) {
 
 async function load() {
   try {
-    const res = await fetch("/api/status", { cache: "no-store" });
-    if (!res.ok) return;
-    const data = (await res.json()) as ServerStatus;
-    notify(data);
+    notify(await getServerStatus());
   } catch {
     /* keep previous */
   }
@@ -29,7 +27,7 @@ function ensurePolling(initial: ServerStatus) {
   if (started || typeof window === "undefined") return;
   started = true;
   void load();
-  setInterval(load, 5000);
+  setInterval(load, 60000);
   window.addEventListener("focus", () => void load());
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void load();
@@ -59,7 +57,7 @@ export function HeroStatus({ initial }: { initial: ServerStatus }) {
     <div className="server-pill">
       <span className={`server-dot${s.online ? "" : " offline"}`} />
       <span className={`server-label${s.online ? "" : " offline"}`}>
-        {s.online ? "Онлайн" : "Офлайн"}
+        {s.fetchedAt === 0 ? "Проверка" : s.online ? "Онлайн" : "Офлайн"}
       </span>
       <span className="server-ip">{SERVER_ADDRESS}</span>
       <span className="server-count">
@@ -71,7 +69,7 @@ export function HeroStatus({ initial }: { initial: ServerStatus }) {
 
 export function StatOnlineValue({ initial }: { initial: ServerStatus }) {
   const s = useStatus(initial);
-  if (!s.online) return <>{current ? "—" : "..."}</>;
+  if (!s.online) return <>{s.fetchedAt === 0 ? "..." : "—"}</>;
   return <>{formatCount(s.players)}</>;
 }
 

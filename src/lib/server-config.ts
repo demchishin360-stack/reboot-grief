@@ -13,6 +13,14 @@ export type ServerStatus = {
   fetchedAt: number;
 };
 
+export const INITIAL_STATUS: ServerStatus = {
+  online: false,
+  players: 0,
+  max: 0,
+  modes: [],
+  fetchedAt: 0,
+};
+
 export const MODES: { id: string; host: string | null }[] = [
   { id: "grief", host: null },
   { id: "anarchy", host: null },

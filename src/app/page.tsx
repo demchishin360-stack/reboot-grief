@@ -1,9 +1,5 @@
-import { getServerStatus } from "@/lib/status";
-import { SERVER_ADDRESS } from "@/lib/server-config";
+import { INITIAL_STATUS, SERVER_ADDRESS } from "@/lib/server-config";
 import { CopyIpButton, HeroStatus, ModeOnline, StatOnlineValue } from "@/components/live-status";
-
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 const modes = [
   {
@@ -68,8 +64,8 @@ const news = [
   },
 ];
 
-export default async function Home() {
-  const initial = await getServerStatus();
+export default function Home() {
+  const initial = INITIAL_STATUS;
 
   const stats = [
     { key: "online", value: <StatOnlineValue initial={initial} />, label: "Игроков онлайн" },
