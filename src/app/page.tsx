@@ -1,5 +1,7 @@
 import { INITIAL_STATUS, SERVER_ADDRESS } from "@/lib/server-config";
 import { CopyIpButton, HeroStatus, ModeOnline, StatOnlineValue } from "@/components/live-status";
+import { HeroScene, KagamiMochi } from "@/components/new-year-art";
+import { Omikuji } from "@/components/omikuji";
 
 const modes = [
   {
@@ -10,6 +12,7 @@ const modes = [
     href: "https://t.me/BalaganReizeka",
     fallback: "—",
     color: "#f0c44c",
+    kanji: "砦",
   },
   {
     id: "anarchy",
@@ -19,6 +22,7 @@ const modes = [
     href: "https://t.me/BalaganReizeka",
     fallback: "—",
     color: "#ff7a5c",
+    kanji: "乱",
   },
   {
     id: "duels",
@@ -28,6 +32,7 @@ const modes = [
     href: "https://t.me/BalaganReizeka",
     fallback: "Скоро будет!",
     color: "#7aa7ff",
+    kanji: "闘",
   },
 ] as const;
 
@@ -101,10 +106,11 @@ export default function Home() {
         <section className="hero">
           <div className="hero-glow hero-glow-left" />
           <div className="hero-glow hero-glow-right" />
+          <HeroScene />
           <div className="container hero-inner">
             <p className="season-badge">
-              <span className="season-badge-icon" aria-hidden="true">❄</span>
-              Зимний сезон
+              <span className="season-badge-icon jp" lang="ja" aria-hidden="true">正月</span>
+              Встречаем 2027 — год Овцы
             </p>
             <h1 className="display hero-title">
               ТВОЙ МИР.
@@ -125,20 +131,6 @@ export default function Home() {
               <HeroStatus initial={initial} />
             </div>
           </div>
-          <div className="hero-garland" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
         </section>
 
         <section className="stats">
@@ -156,7 +148,10 @@ export default function Home() {
           <div className="container">
             <div className="section-head">
               <div>
-                <p className="section-label">Режимы игры</p>
+                <p className="section-label">
+                  <span className="hanko jp" lang="ja" aria-hidden="true">道</span>
+                  Режимы игры
+                </p>
                 <h2 className="display section-title">
                   ВЫБЕРИ СВОЙ <span className="text-accent">ПУТЬ</span>
                 </h2>
@@ -180,6 +175,9 @@ export default function Home() {
                       <ModeOnline initial={initial} modeId={m.id} fallback={m.fallback} />
                     )}
                   </div>
+                  <span className="mode-kanji jp" lang="ja" aria-hidden="true" style={{ color: m.color }}>
+                    {m.kanji}
+                  </span>
                   <h3 className="display mode-title">{m.title}</h3>
                   <p className="mode-desc">{m.desc}</p>
                   <div className="mode-footer">
@@ -196,7 +194,10 @@ export default function Home() {
         <section className="section section-alt" id="start">
           <div className="container start-layout">
             <div className="start-left">
-              <p className="section-label">Как начать</p>
+              <p className="section-label">
+                <span className="hanko jp" lang="ja" aria-hidden="true">始</span>
+                Как начать
+              </p>
               <h2 className="display section-title">
                 ЗАЙТИ ПРОЩЕ,
                 <br />
@@ -231,7 +232,10 @@ export default function Home() {
         <section className="section" id="features">
           <div className="container">
             <div className="section-head center">
-              <p className="section-label">Почему мы</p>
+              <p className="section-label">
+                <span className="hanko jp" lang="ja" aria-hidden="true">絆</span>
+                Почему мы
+              </p>
               <h2 className="display section-title">
                 СДЕЛАНО ДЛЯ <span className="text-accent">ИГРОКОВ</span>
               </h2>
@@ -252,11 +256,20 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="omikuji-section" id="omikuji">
+          <div className="container">
+            <Omikuji />
+          </div>
+        </section>
+
         <section className="section section-alt" id="news">
           <div className="container">
             <div className="section-head row">
               <div>
-                <p className="section-label">Новости</p>
+                <p className="section-label">
+                  <span className="hanko jp" lang="ja" aria-hidden="true">報</span>
+                  Новости
+                </p>
                 <h2 className="display section-title">
                   ПОСЛЕДНИЕ <span className="text-accent">СОБЫТИЯ</span>
                 </h2>
@@ -280,7 +293,10 @@ export default function Home() {
         <section className="section" id="contacts">
           <div className="container">
             <div className="section-head center">
-              <p className="section-label">Контакты</p>
+              <p className="section-label">
+                <span className="hanko jp" lang="ja" aria-hidden="true">縁</span>
+                Контакты
+              </p>
               <h2 className="display section-title">
                 ОСТАВАЙСЯ <span className="text-accent">С НАМИ</span>
               </h2>
@@ -329,6 +345,7 @@ export default function Home() {
                 меньше минуты.
               </p>
             </div>
+            <KagamiMochi />
             <a className="btn btn-primary btn-large" href="#start">
               Играть бесплатно
             </a>
@@ -346,7 +363,7 @@ export default function Home() {
               </span>
             </div>
             <p className="footer-copy">© 2026 RebootGrief. Не связан с Mojang AB.</p>
-            <p className="footer-note">С Новым годом!</p>
+            <p className="footer-note">С Новым годом! <span className="jp" lang="ja">謹賀新年</span></p>
           </div>
           <div className="footer-links">
             <a href="https://t.me/BalaganReizeka" target="_blank" rel="noreferrer">Telegram</a>
