@@ -31,6 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           touch .nojekyll
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
           git init -q -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
