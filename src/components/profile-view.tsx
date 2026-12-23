@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { FAVORITE_MODES, type Account } from "@/lib/account-types";
 import { fortunes } from "@/lib/fortunes";
@@ -416,9 +415,9 @@ function Profile({ account }: { account: Account }) {
           ) : (
             <p className="account-muted">Ты ещё не тянул предсказание.</p>
           )}
-          <Link className="btn btn-secondary btn-small profile-fortune-link" href="/#omikuji">
+          <a className="btn btn-secondary btn-small profile-fortune-link" href="/#omikuji">
             {fortune ? "Тянуть ещё раз" : "Вытянуть омикудзи"}
-          </Link>
+          </a>
         </section>
       </div>
       <div className="profile-stack">

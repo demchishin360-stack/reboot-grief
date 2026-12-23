@@ -18,9 +18,11 @@ export function Omikuji() {
 
   useEffect(() => {
     if (window.location.hash !== "#omikuji") return;
-    const observer = new ResizeObserver(() => {
+    const show = () => {
       document.getElementById("omikuji")?.scrollIntoView({ behavior: "instant", block: "start" });
-    });
+    };
+    show();
+    const observer = new ResizeObserver(show);
     const events = ["wheel", "touchstart", "pointerdown", "keydown"];
     const stop = () => {
       observer.disconnect();

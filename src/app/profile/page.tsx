@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ProfileView } from "@/components/profile-view";
 
 export const metadata: Metadata = {
@@ -12,15 +11,15 @@ export default function ProfilePage() {
     <div className="page">
       <header className="header">
         <div className="container header-inner">
-          <Link className="logo" href="/">
+          <a className="logo" href="/">
             <span className="logo-mark">RG</span>
             <span className="logo-text">
               REBOOT<span className="logo-accent">GRIEF</span>
             </span>
-          </Link>
-          <Link className="btn btn-secondary btn-small" href="/">
+          </a>
+          <a className="btn btn-secondary btn-small" href="/">
             На главную
-          </Link>
+          </a>
         </div>
       </header>
       <main className="account-main">
