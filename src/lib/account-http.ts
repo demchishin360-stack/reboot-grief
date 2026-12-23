@@ -5,8 +5,8 @@ import { DatabaseNotConfigured } from "./db";
 
 export const SESSION_COOKIE = "rg_session";
 
-export function accountJson(account: Account | null) {
-  return NextResponse.json<AccountResponse>({ account }, { headers: { "Cache-Control": "no-store" } });
+export function accountJson(account: Account | null, recoveryCode?: string) {
+  return NextResponse.json<AccountResponse>({ account, recoveryCode }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export function accountFailure(error: unknown) {

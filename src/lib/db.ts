@@ -14,6 +14,7 @@ const SCHEMA = [
     favorite_mode TEXT,
     fortune INTEGER,
     fortune_at TEXT,
+    recovery_hash TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS sessions (
@@ -35,6 +36,7 @@ const ADDED_COLUMNS = [
   ["favorite_mode", "TEXT"],
   ["fortune", "INTEGER"],
   ["fortune_at", "TEXT"],
+  ["recovery_hash", "TEXT"],
 ];
 
 async function connect(): Promise<Client> {
@@ -57,7 +59,12 @@ async function connect(): Promise<Client> {
   await db.batch(SCHEMA, "write");
   const columns = new Set((await db.execute("PRAGMA table_info(users)")).rows.map((row) => row.name));
   for (const [name, type] of ADDED_COLUMNS) {
-    if (!columns.has(name)) await db.execute(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+    if (columns.has(name)) continue;
+    try {
+      await db.execute(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+    } catch (error) {
+      if (!String(error).includes("duplicate column")) throw error;
+    }
   }
   return db;
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { FAVORITE_MODES, type Account } from "@/lib/account-types";
 import { fortunes } from "@/lib/fortunes";
-import { accountAction, loadAccount, useAccount } from "./use-account";
+import { accountAction, hideRecoveryCode, loadAccount, useAccount } from "./use-account";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
@@ -40,12 +40,20 @@ function values(event: FormEvent<HTMLFormElement>): Record<string, string> {
   return Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
 }
 
+type AuthMode = "login" | "register" | "recover";
+
+const submitLabels: Record<AuthMode, string> = {
+  login: "Войти",
+  register: "Создать аккаунт",
+  recover: "Сменить пароль и войти",
+};
+
 function AuthForm() {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<AuthMode>("login");
   const { busy, error, run, reset } = useAction();
   const isLogin = mode === "login";
 
-  function choose(next: "login" | "register") {
+  function choose(next: AuthMode) {
     setMode(next);
     reset();
   }
@@ -66,9 +74,9 @@ function AuthForm() {
             Вход
           </button>
           <button
-            className={`account-tab${isLogin ? "" : " active"}`}
+            className={`account-tab${mode === "register" ? " active" : ""}`}
             type="button"
-            aria-pressed={!isLogin}
+            aria-pressed={mode === "register"}
             onClick={() => choose("register")}
           >
             Регистрация
@@ -91,8 +99,25 @@ function AuthForm() {
               title="Латинские буквы, цифры и _"
             />
           </label>
+          {mode === "recover" && (
+            <label className="field">
+              <span className="field-label">Код восстановления</span>
+              <input
+                className="field-input"
+                name="code"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                placeholder="XXXX-XXXX-XXXX-XXXX"
+                required
+                maxLength={64}
+              />
+            </label>
+          )}
           <label className="field">
-            <span className="field-label">{isLogin ? "Пароль" : "Пароль, от 8 символов"}</span>
+            <span className="field-label">
+              {isLogin ? "Пароль" : mode === "recover" ? "Новый пароль, от 8 символов" : "Пароль, от 8 символов"}
+            </span>
             <input
               key={mode}
               className="field-input"
@@ -105,10 +130,17 @@ function AuthForm() {
             />
           </label>
           <button className="btn btn-primary" type="submit" aria-disabled={busy}>
-            {busy ? "Секунду..." : isLogin ? "Войти" : "Создать аккаунт"}
+            {busy ? "Секунду..." : submitLabels[mode]}
           </button>
+          {isLogin && (
+            <button className="account-link" type="button" onClick={() => choose("recover")}>
+              Забыл пароль?
+            </button>
+          )}
           <p className="account-muted">
-            Аккаунт сайта не связан с командой /register на сервере. Придумай для него отдельный пароль.
+            {mode === "recover"
+              ? "Код показывался при регистрации или в профиле. После смены пароля ты получишь новый, а старый перестанет работать."
+              : "Аккаунт сайта не связан с командой /register на сервере. Придумай для него отдельный пароль."}
           </p>
         </form>
       </div>
@@ -251,6 +283,78 @@ function PasswordForm({ nickname }: { nickname: string }) {
   );
 }
 
+function RecoveryNotice({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <section className="card account-card recovery-notice" role="status">
+      <h2 className="profile-block-title">Сохрани код восстановления</h2>
+      <p className="promo-code">{code}</p>
+      <p className="account-muted">
+        Он вернёт доступ, если забудешь пароль. Мы показываем его один раз. Запиши его и никому не отправляй.
+      </p>
+      <div className="recovery-actions">
+        <button className="btn btn-primary btn-small" type="button" onClick={() => void copy()}>
+          {copied ? "Скопировано" : "Скопировать"}
+        </button>
+        <button className="btn btn-secondary btn-small" type="button" onClick={hideRecoveryCode}>
+          Я сохранил код
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function RecoveryForm({ hasCode }: { hasCode: boolean }) {
+  const { busy, error, done, run } = useAction();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    const form = event.currentTarget;
+    if (await run("recovery-code", values(event))) {
+      form.reset();
+      window.scrollTo({ top: 0 });
+    }
+  }
+
+  return (
+    <section className="card account-card">
+      <h2 className="profile-block-title">Код восстановления</h2>
+      <form className="account-form" onSubmit={(event) => void submit(event)}>
+        <p className="account-muted">
+          {hasCode
+            ? "Код уже создан. Если потерял его, создай новый: старый перестанет работать."
+            : "Кода ещё нет. Создай его, чтобы вернуть доступ, если забудешь пароль."}
+        </p>
+        <label className="field">
+          <span className="field-label">Текущий пароль</span>
+          <input
+            className="field-input"
+            name="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            required
+            maxLength={64}
+          />
+        </label>
+        {error && <p className="account-error" role="alert">{error}</p>}
+        {done && <p className="account-success" role="status">Новый код создан, он показан вверху страницы.</p>}
+        <button className="btn btn-secondary" type="submit" aria-disabled={busy}>
+          {busy ? "Создаём..." : hasCode ? "Создать новый код" : "Создать код"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
 function Profile({ account }: { account: Account }) {
   const { busy, error, run } = useAction();
   const fortune = account.fortune && fortunes[account.fortune.index];
@@ -320,14 +424,22 @@ function Profile({ account }: { account: Account }) {
       <div className="profile-stack">
         <Settings account={account} />
         <PasswordForm nickname={account.nickname} />
+        <RecoveryForm hasCode={account.hasRecoveryCode} />
       </div>
     </div>
   );
 }
 
 export function ProfileView() {
-  const { status, account, error } = useAccount();
-  if (account) return <Profile key={account.nickname} account={account} />;
+  const { status, account, error, recoveryCode } = useAccount();
+  if (account) {
+    return (
+      <>
+        {recoveryCode && <RecoveryNotice key={recoveryCode} code={recoveryCode} />}
+        <Profile key={account.nickname} account={account} />
+      </>
+    );
+  }
   if (status === "ready") return <AuthForm />;
   return (
     <div className="account-auth">

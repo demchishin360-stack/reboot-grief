@@ -5,7 +5,9 @@ import {
   changePassword,
   login,
   logout,
+  recover,
   register,
+  renewRecoveryCode,
   saveFortune,
   SESSION_DAYS,
   updateProfile,
@@ -40,11 +42,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     switch (action) {
       case "register":
-      case "login": {
+      case "login":
+      case "recover": {
         const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-        const enter = action === "register" ? register : login;
-        const result = await enter(field(body, "nickname"), field(body, "password"), ip);
-        const response = accountJson(result.account);
+        const nickname = field(body, "nickname");
+        const password = field(body, "password");
+        const result =
+          action === "recover"
+            ? await recover(nickname, field(body, "code"), password, ip)
+            : await (action === "register" ? register : login)(nickname, password, ip);
+        const response = accountJson(result.account, result.recoveryCode);
         response.cookies.set(SESSION_COOKIE, result.token, {
           httpOnly: true,
           sameSite: "lax",
@@ -70,6 +77,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         );
       case "password":
         return accountJson(await changePassword(token, field(body, "currentPassword"), field(body, "newPassword")));
+      case "recovery-code": {
+        const result = await renewRecoveryCode(token, field(body, "currentPassword"));
+        return accountJson(result.account, result.recoveryCode);
+      }
       case "fortune":
         return accountJson(await saveFortune(token, body.index));
       default:

@@ -15,8 +15,9 @@ export type Account = {
   telegram: string | null;
   favoriteMode: string | null;
   promoCode: string | null;
+  hasRecoveryCode: boolean;
   fortune: { index: number; drawnAt: string } | null;
   badges: Badge[];
 };
 
-export type AccountResponse = { account: Account | null; error?: string };
+export type AccountResponse = { account: Account | null; recoveryCode?: string; error?: string };

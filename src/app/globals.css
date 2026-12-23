@@ -1389,6 +1389,7 @@ button {
 }
 
 .omikuji-section {
+  scroll-margin-top: 110px;
   padding: 0 0 88px;
 }
 
@@ -1617,6 +1618,32 @@ button {
 .account-tab:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+.account-link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-link:hover {
+  text-decoration: underline;
+}
+
+.recovery-notice {
+  margin-bottom: 20px;
+  border-color: var(--accent);
+}
+
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
 }
 
 .account-form .account-error {

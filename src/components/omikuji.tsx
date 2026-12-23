@@ -16,6 +16,23 @@ export function Omikuji() {
     };
   }, []);
 
+  useEffect(() => {
+    if (window.location.hash !== "#omikuji") return;
+    const observer = new ResizeObserver(() => {
+      document.getElementById("omikuji")?.scrollIntoView({ behavior: "instant", block: "start" });
+    });
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"];
+    const stop = () => {
+      observer.disconnect();
+      clearTimeout(timeout);
+      for (const name of events) window.removeEventListener(name, stop);
+    };
+    const timeout = setTimeout(stop, 2000);
+    for (const name of events) window.addEventListener(name, stop, { passive: true });
+    observer.observe(document.body);
+    return stop;
+  }, []);
+
   function draw() {
     if (shaking) return;
     setShaking(true);

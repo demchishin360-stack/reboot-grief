@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { Row } from "@libsql/client";
 import { FAVORITE_MODES, type Account, type Badge } from "./account-types";
@@ -9,6 +9,8 @@ export const SESSION_DAYS = 30;
 
 const NEW_YEAR = Date.UTC(2026, 11, 31, 21);
 const NEW_YEAR_END = Date.UTC(2027, 0, 7, 21);
+
+const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: string, length: number) => Promise<Buffer>;
 
@@ -23,6 +25,15 @@ export class AccountError extends Error {
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
+}
+
+function createRecoveryCode(): string {
+  const group = () => Array.from({ length: 4 }, () => RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)]).join("");
+  return [group(), group(), group(), group()].join("-");
+}
+
+function hashRecoveryCode(code: string): string {
+  return sha256(code.slice(0, 64).toUpperCase().replace(/[^A-Z0-9]/g, ""));
 }
 
 async function hashPassword(password: string, salt: string): Promise<string> {
@@ -86,6 +97,7 @@ function toAccount(row: Row): Account {
     telegram: text(row.telegram),
     favoriteMode: text(row.favorite_mode),
     promoCode: row.is_first === 1 ? process.env.FIRST_PLAYER_PROMO || null : null,
+    hasRecoveryCode: Boolean(row.recovery_hash),
     fortune:
       typeof row.fortune === "number" && row.fortune_at
         ? { index: row.fortune, drawnAt: toIso(row.fortune_at) }
@@ -149,6 +161,13 @@ async function requireUser(token: string | undefined): Promise<Row> {
   return user;
 }
 
+async function checkCurrentPassword(user: Row, password: string): Promise<void> {
+  await limitAttempts(`password:${user.id}`, 10, 15);
+  if (!(await passwordMatches(password.slice(0, 64), String(user.password_salt), String(user.password_hash)))) {
+    throw new AccountError("Текущий пароль неверный.");
+  }
+}
+
 export async function getAccount(token: string | undefined): Promise<Account | null> {
   const user = await findUser(token);
   return user ? toAccount(user) : null;
@@ -165,14 +184,45 @@ export async function register(nickname: string, password: string, ip: string) {
   const db = await getDb();
   const salt = randomBytes(16).toString("hex");
   const hash = await hashPassword(password, salt);
+  const recoveryCode = createRecoveryCode();
   const { rows } = await db.execute({
-    sql: `INSERT INTO users (nickname, password_hash, password_salt, is_first)
-      VALUES (?, ?, ?, NOT EXISTS (SELECT 1 FROM users WHERE is_first = 1))
+    sql: `INSERT INTO users (nickname, password_hash, password_salt, recovery_hash, is_first)
+      VALUES (?, ?, ?, ?, NOT EXISTS (SELECT 1 FROM users WHERE is_first = 1))
       ON CONFLICT (nickname) DO NOTHING RETURNING *`,
-    args: [nick, hash, salt],
+    args: [nick, hash, salt, hashRecoveryCode(recoveryCode)],
   });
   if (!rows[0]) throw new AccountError("Этот ник уже зарегистрирован.", 409);
-  return { account: toAccount(rows[0]), token: await createSession(rows[0].id) };
+  return { account: toAccount(rows[0]), token: await createSession(rows[0].id), recoveryCode };
+}
+
+export async function recover(nickname: string, code: string, newPassword: string, ip: string) {
+  const nick = nickname.trim().slice(0, 16);
+  checkPassword(newPassword);
+  await limitAttempts(`recover:${ip}`, 10, 15);
+  const db = await getDb();
+  const salt = randomBytes(16).toString("hex");
+  const hash = await hashPassword(newPassword, salt);
+  const recoveryCode = createRecoveryCode();
+  const { rows } = await db.execute({
+    sql: `UPDATE users SET password_hash = ?, password_salt = ?, recovery_hash = ?
+      WHERE nickname = ? AND recovery_hash = ? RETURNING *`,
+    args: [hash, salt, hashRecoveryCode(recoveryCode), nick, hashRecoveryCode(code)],
+  });
+  if (!rows[0]) throw new AccountError("Неверный ник или код восстановления.");
+  await db.execute({ sql: "DELETE FROM sessions WHERE user_id = ?", args: [rows[0].id] });
+  return { account: toAccount(rows[0]), token: await createSession(rows[0].id), recoveryCode };
+}
+
+export async function renewRecoveryCode(token: string | undefined, currentPassword: string) {
+  const user = await requireUser(token);
+  await checkCurrentPassword(user, currentPassword);
+  const recoveryCode = createRecoveryCode();
+  const db = await getDb();
+  const { rows } = await db.execute({
+    sql: "UPDATE users SET recovery_hash = ? WHERE id = ? RETURNING *",
+    args: [hashRecoveryCode(recoveryCode), user.id],
+  });
+  return { account: toAccount(rows[0]), recoveryCode };
 }
 
 export async function login(nickname: string, password: string, ip: string) {
@@ -187,7 +237,7 @@ export async function login(nickname: string, password: string, ip: string) {
     user ? String(user.password_hash) : ""
   );
   if (!user || !matches) throw new AccountError("Неверный ник или пароль.", 401);
-  return { account: toAccount(user), token: await createSession(user.id) };
+  return { account: toAccount(user), token: await createSession(user.id), recoveryCode: undefined };
 }
 
 export async function logout(token: string | undefined): Promise<void> {
@@ -229,10 +279,7 @@ export async function changePassword(
 ): Promise<Account> {
   const user = await requireUser(token);
   checkPassword(newPassword);
-  await limitAttempts(`password:${user.id}`, 10, 15);
-  if (!(await passwordMatches(currentPassword.slice(0, 64), String(user.password_salt), String(user.password_hash)))) {
-    throw new AccountError("Текущий пароль неверный.");
-  }
+  await checkCurrentPassword(user, currentPassword);
   const db = await getDb();
   const salt = randomBytes(16).toString("hex");
   const hash = await hashPassword(newPassword, salt);
