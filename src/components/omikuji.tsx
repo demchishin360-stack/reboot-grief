@@ -1,16 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
-const fortunes = [
-  { kanji: "大吉", name: "Великая удача", text: "Алмазы сами идут в руки. Лучший день, чтобы начать большую стройку или рейд." },
-  { kanji: "中吉", name: "Хорошая удача", text: "Клан рядом, броня цела. Рискуй, но держи при себе тотем." },
-  { kanji: "小吉", name: "Малая удача", text: "Копай терпеливо: до хорошей жилы осталось несколько блоков." },
-  { kanji: "吉", name: "Удача", text: "Новый союзник окажется полезнее нового меча. Загляни в чат." },
-  { kanji: "末吉", name: "Удача впереди", text: "Сегодня лучше укрепить базу. Всё, что построишь, пригодится завтра." },
-];
+import { fortunes } from "@/lib/fortunes";
+import { accountAction, useAccount } from "./use-account";
 
 export function Omikuji() {
+  const { account } = useAccount();
   const [index, setIndex] = useState<number | null>(null);
   const [shaking, setShaking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -25,11 +20,12 @@ export function Omikuji() {
     if (shaking) return;
     setShaking(true);
     timer.current = setTimeout(() => {
-      setIndex((prev) => {
-        if (prev === null) return Math.floor(Math.random() * fortunes.length);
-        const step = 1 + Math.floor(Math.random() * (fortunes.length - 1));
-        return (prev + step) % fortunes.length;
-      });
+      const next =
+        index === null
+          ? Math.floor(Math.random() * fortunes.length)
+          : (index + 1 + Math.floor(Math.random() * (fortunes.length - 1))) % fortunes.length;
+      setIndex(next);
+      if (account) void accountAction("fortune", { index: next });
       setShaking(false);
     }, 800);
   }

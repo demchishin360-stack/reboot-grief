@@ -34,3 +34,15 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Аккаунты
+
+Профиль работает на Vercel. Версия для GitHub Pages статическая: её кнопка «Профиль» ведёт на `https://rebootgrief.vercel.app/profile`, а файлы `*.server.ts` и `*.server.tsx` в неё не попадают.
+
+Переменные окружения:
+
+- `TURSO_DATABASE_URL` — адрес базы Turso (`libsql://...`). Без неё локально используется файл `data/app.db`, а на Vercel вход отключён.
+- `TURSO_AUTH_TOKEN` — токен базы Turso.
+- `FIRST_PLAYER_PROMO` — промокод первого зарегистрированного игрока. Без неё промокод не показывается.
+
+Таблицы создаются автоматически при первом обращении.

@@ -1,246 +1,247 @@
-﻿import { createRequire } from "node:module";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import path from "node:path";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import type { Row } from "@libsql/client";
+import { FAVORITE_MODES, type Account, type Badge } from "./account-types";
+import { getDb } from "./db";
+import { fortunes } from "./fortunes";
 
-type DatabaseSync = {
-  exec(sql: string): void;
-  prepare(sql: string): {
-    run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
-    get(...params: unknown[]): unknown;
-  };
-};
+export const SESSION_DAYS = 30;
 
-const require = createRequire(import.meta.url);
-const { DatabaseSync: DatabaseSyncCtor } = require("node:sqlite") as {
-  DatabaseSync: new (path: string) => DatabaseSync;
-};
+const NEW_YEAR = Date.UTC(2026, 11, 31, 21);
+const NEW_YEAR_END = Date.UTC(2027, 0, 7, 21);
 
-export const FIRST_PROMO_CODE = "REZKODER-001-442-333";
+const scryptAsync = promisify(scrypt) as (password: string, salt: string, length: number) => Promise<Buffer>;
 
-type UserRow = {
-  id: number;
-  nickname: string;
-  password_hash: string;
-  password_salt: string;
-  is_first: number;
-  promo_code: string | null;
-  discord: string | null;
-  telegram: string | null;
-  favorite_mode: string | null;
-  notify_news: number;
-  created_at: string;
-};
+export class AccountError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400
+  ) {
+    super(message);
+  }
+}
 
-export type PublicUser = {
-  id: number;
-  nickname: string;
-  isFirst: boolean;
-  promoCode: string | null;
-  discord: string | null;
-  telegram: string | null;
-  favoriteMode: string | null;
-  notifyNews: boolean;
-  createdAt: string;
-};
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
 
-function getDb(): DatabaseSync {
-  const g = globalThis as unknown as { __rg_db?: DatabaseSync };
-  if (g.__rg_db) return g.__rg_db;
-  const dir = path.join(process.cwd(), "data");
-  mkdirSync(dir, { recursive: true });
-  const db = new DatabaseSyncCtor(path.join(dir, "app.db"));
-  db.exec("PRAGMA journal_mode = WAL;");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      nickname TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      password_hash TEXT NOT NULL,
-      password_salt TEXT NOT NULL,
-      is_first INTEGER NOT NULL DEFAULT 0,
-      promo_code TEXT,
-      discord TEXT,
-      telegram TEXT,
-      favorite_mode TEXT,
-      notify_news INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS sessions (
-      token TEXT PRIMARY KEY,
-      user_id INTEGER NOT NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-  `);
-  const migrations = [
-    "ALTER TABLE users ADD COLUMN discord TEXT",
-    "ALTER TABLE users ADD COLUMN telegram TEXT",
-    "ALTER TABLE users ADD COLUMN favorite_mode TEXT",
-    "ALTER TABLE users ADD COLUMN notify_news INTEGER NOT NULL DEFAULT 0",
+async function hashPassword(password: string, salt: string): Promise<string> {
+  return (await scryptAsync(password, salt, 64)).toString("hex");
+}
+
+async function passwordMatches(password: string, salt: string, expected: string): Promise<boolean> {
+  const a = Buffer.from(await hashPassword(password, salt), "hex");
+  const b = Buffer.from(expected, "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value ? value : null;
+}
+
+function toIso(value: unknown): string {
+  return `${String(value).replace(" ", "T")}Z`;
+}
+
+function getBadges(row: Row): Badge[] {
+  const now = Date.now();
+  const filled = Boolean((row.discord || row.telegram) && row.favorite_mode);
+  return [
+    {
+      id: "newcomer",
+      icon: "始",
+      name: "Новичок",
+      desc: "Создай аккаунт на сайте.",
+      earned: true,
+    },
+    {
+      id: "new-year",
+      icon: "正",
+      name: "Встретил 2027",
+      desc: "Зарегистрируйся до 8 января 2027. Откроется 1 января.",
+      earned: now >= NEW_YEAR && Date.parse(toIso(row.created_at)) < NEW_YEAR_END,
+    },
+    {
+      id: "filled",
+      icon: "全",
+      name: "Заполнил профиль",
+      desc: "Укажи Discord или Telegram и любимый режим.",
+      earned: filled,
+    },
+    {
+      id: "first",
+      icon: "一",
+      name: "Первый игрок",
+      desc: "Достаётся только первому аккаунту на сайте.",
+      earned: row.is_first === 1,
+    },
   ];
-  for (const sql of migrations) {
-    try {
-      db.exec(sql);
-    } catch {
-      /* column exists */
-    }
-  }
-  g.__rg_db = db;
-  return db;
 }
 
-function hashPassword(password: string, salt: string): string {
-  return scryptSync(password, salt, 64).toString("hex");
-}
-
-function toPublic(row: UserRow): PublicUser {
+function toAccount(row: Row): Account {
   return {
-    id: row.id,
-    nickname: row.nickname,
-    isFirst: row.is_first === 1,
-    promoCode: row.promo_code,
-    discord: row.discord ?? null,
-    telegram: row.telegram ?? null,
-    favoriteMode: row.favorite_mode ?? null,
-    notifyNews: row.notify_news === 1,
-    createdAt: row.created_at,
+    nickname: String(row.nickname),
+    createdAt: toIso(row.created_at),
+    discord: text(row.discord),
+    telegram: text(row.telegram),
+    favoriteMode: text(row.favorite_mode),
+    promoCode: row.is_first === 1 ? process.env.FIRST_PLAYER_PROMO || null : null,
+    fortune:
+      typeof row.fortune === "number" && row.fortune_at
+        ? { index: row.fortune, drawnAt: toIso(row.fortune_at) }
+        : null,
+    badges: getBadges(row),
   };
 }
 
-function normalizeNickname(nickname: string): string {
-  return nickname.trim();
-}
-
-export function validateNickname(nickname: string): string | null {
-  const n = normalizeNickname(nickname);
-  if (n.length < 3 || n.length > 16) return "Ник должен быть от 3 до 16 символов.";
-  if (!/^[A-Za-z0-9_]+$/.test(n)) return "Ник может содержать только латинские буквы, цифры и _.";
-  return null;
-}
-
-export function validatePassword(password: string): string | null {
-  if (password.length < 6 || password.length > 64) return "Пароль должен быть от 6 до 64 символов.";
-  return null;
-}
-
-function cleanOptional(value: string, max: number): string | null {
-  const v = value.trim();
-  if (!v) return null;
-  return v.slice(0, max);
-}
-
-export function createUser(nickname: string, password: string): { user: PublicUser; token: string } | { error: string } {
-  const n = normalizeNickname(nickname);
-  const nickErr = validateNickname(n);
-  if (nickErr) return { error: nickErr };
-  const passErr = validatePassword(password);
-  if (passErr) return { error: passErr };
-
-  const db = getDb();
-  const salt = randomBytes(16).toString("hex");
-  const hash = hashPassword(password, salt);
-  const token = randomBytes(32).toString("hex");
-
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const existing = db.prepare("SELECT id FROM users WHERE nickname = ? COLLATE NOCASE").get(n) as { id: number } | undefined;
-    if (existing) {
-      db.exec("ROLLBACK");
-      return { error: "Этот ник уже зарегистрирован." };
-    }
-    const first = db.prepare("SELECT id FROM users WHERE is_first = 1 LIMIT 1").get() as { id: number } | undefined;
-    const isFirst = first ? 0 : 1;
-    const promo = isFirst ? FIRST_PROMO_CODE : null;
-    const info = db
-      .prepare(
-        "INSERT INTO users (nickname, password_hash, password_salt, is_first, promo_code) VALUES (?, ?, ?, ?, ?)"
-      )
-      .run(n, hash, salt, isFirst, promo);
-    const userId = Number(info.lastInsertRowid);
-    db.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").run(token, userId);
-    db.exec("COMMIT");
-    const row = db.prepare("SELECT * FROM users WHERE id = ?").get(userId) as UserRow;
-    return { user: toPublic(row), token };
-  } catch {
-    try {
-      db.exec("ROLLBACK");
-    } catch {
-      /* ignore */
-    }
-    return { error: "Не удалось создать аккаунт. Попробуйте другой ник." };
+function checkPassword(password: string): void {
+  if (password.length < 8 || password.length > 64) {
+    throw new AccountError("Пароль должен быть от 8 до 64 символов.");
   }
 }
 
-export function loginUser(nickname: string, password: string): { user: PublicUser; token: string } | { error: string } {
-  const n = normalizeNickname(nickname);
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM users WHERE nickname = ? COLLATE NOCASE").get(n) as UserRow | undefined;
-  if (!row) return { error: "Неверный ник или пароль." };
-  const hash = hashPassword(password, row.password_salt);
-  const a = Buffer.from(hash, "hex");
-  const b = Buffer.from(row.password_hash, "hex");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return { error: "Неверный ник или пароль." };
-  const token = randomBytes(32).toString("hex");
-  db.prepare("INSERT INTO sessions (token, user_id) VALUES (?, ?)").run(token, row.id);
-  return { user: toPublic(row), token };
-}
-
-export function getUserBySession(token: string | undefined): PublicUser | null {
-  if (!token) return null;
-  const db = getDb();
-  const row = db
-    .prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?")
-    .get(token) as UserRow | undefined;
-  return row ? toPublic(row) : null;
-}
-
-export function deleteSession(token: string | undefined): void {
-  if (!token) return;
-  const db = getDb();
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
-}
-
-export function updateProfile(
-  token: string | undefined,
-  data: { discord: string; telegram: string; favoriteMode: string; notifyNews: boolean }
-): { ok: true } | { error: string } {
-  const user = getUserBySession(token);
-  if (!user) return { error: "Нужно войти в профиль." };
-  const allowedModes = new Set(["", "Гриф", "Анархия", "Duels"]);
-  const favoriteMode = data.favoriteMode.trim();
-  if (!allowedModes.has(favoriteMode)) return { error: "Некорректный режим." };
-  const discord = cleanOptional(data.discord, 64);
-  const telegram = cleanOptional(data.telegram, 64);
-  const db = getDb();
-  db.prepare("UPDATE users SET discord = ?, telegram = ?, favorite_mode = ?, notify_news = ? WHERE id = ?").run(
-    discord,
-    telegram,
-    favoriteMode || null,
-    data.notifyNews ? 1 : 0,
-    user.id
+async function limitAttempts(key: string, max: number, minutes: number): Promise<void> {
+  const db = await getDb();
+  const hashed = sha256(key);
+  const [, , counted] = await db.batch(
+    [
+      "DELETE FROM attempts WHERE created_at < datetime('now', '-1 day')",
+      { sql: "INSERT INTO attempts (key) VALUES (?)", args: [hashed] },
+      {
+        sql: "SELECT COUNT(*) AS n FROM attempts WHERE key = ? AND created_at > datetime('now', ?)",
+        args: [hashed, `-${minutes} minutes`],
+      },
+    ],
+    "write"
   );
-  return { ok: true };
+  if (Number(counted.rows[0].n) > max) {
+    throw new AccountError("Слишком много попыток. Попробуй позже.", 429);
+  }
 }
 
-export function changePassword(
+async function createSession(userId: Row[string]): Promise<string> {
+  const db = await getDb();
+  const token = randomBytes(32).toString("hex");
+  await db.batch(
+    [
+      { sql: "DELETE FROM sessions WHERE created_at < datetime('now', ?)", args: [`-${SESSION_DAYS} days`] },
+      { sql: "INSERT INTO sessions (token, user_id) VALUES (?, ?)", args: [sha256(token), userId] },
+    ],
+    "write"
+  );
+  return token;
+}
+
+async function findUser(token: string | undefined): Promise<Row | null> {
+  if (!token) return null;
+  const db = await getDb();
+  const { rows } = await db.execute({
+    sql: `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token = ? AND s.created_at > datetime('now', ?)`,
+    args: [sha256(token), `-${SESSION_DAYS} days`],
+  });
+  return rows[0] ?? null;
+}
+
+async function requireUser(token: string | undefined): Promise<Row> {
+  const user = await findUser(token);
+  if (!user) throw new AccountError("Нужно войти в профиль.", 401);
+  return user;
+}
+
+export async function getAccount(token: string | undefined): Promise<Account | null> {
+  const user = await findUser(token);
+  return user ? toAccount(user) : null;
+}
+
+export async function register(nickname: string, password: string, ip: string) {
+  const nick = nickname.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(nick)) {
+    throw new AccountError("Ник: от 3 до 16 символов, только латинские буквы, цифры и _.");
+  }
+  checkPassword(password);
+  await limitAttempts(`register:${ip}`, 10, 60);
+
+  const db = await getDb();
+  const salt = randomBytes(16).toString("hex");
+  const hash = await hashPassword(password, salt);
+  const { rows } = await db.execute({
+    sql: `INSERT INTO users (nickname, password_hash, password_salt, is_first)
+      VALUES (?, ?, ?, NOT EXISTS (SELECT 1 FROM users WHERE is_first = 1))
+      ON CONFLICT (nickname) DO NOTHING RETURNING *`,
+    args: [nick, hash, salt],
+  });
+  if (!rows[0]) throw new AccountError("Этот ник уже зарегистрирован.", 409);
+  return { account: toAccount(rows[0]), token: await createSession(rows[0].id) };
+}
+
+export async function login(nickname: string, password: string, ip: string) {
+  const nick = nickname.trim().slice(0, 16);
+  await limitAttempts(`login:${ip}:${nick.toLowerCase()}`, 10, 15);
+  const db = await getDb();
+  const { rows } = await db.execute({ sql: "SELECT * FROM users WHERE nickname = ?", args: [nick] });
+  const user = rows[0];
+  const matches = await passwordMatches(
+    password.slice(0, 64),
+    user ? String(user.password_salt) : "none",
+    user ? String(user.password_hash) : ""
+  );
+  if (!user || !matches) throw new AccountError("Неверный ник или пароль.", 401);
+  return { account: toAccount(user), token: await createSession(user.id) };
+}
+
+export async function logout(token: string | undefined): Promise<void> {
+  if (!token) return;
+  const db = await getDb();
+  await db.execute({ sql: "DELETE FROM sessions WHERE token = ?", args: [sha256(token)] });
+}
+
+export async function updateProfile(
+  token: string | undefined,
+  data: { discord: string; telegram: string; favoriteMode: string }
+): Promise<Account> {
+  const user = await requireUser(token);
+  const mode = data.favoriteMode;
+  if (mode && !(FAVORITE_MODES as readonly string[]).includes(mode)) throw new AccountError("Некорректный режим.");
+  const db = await getDb();
+  const { rows } = await db.execute({
+    sql: "UPDATE users SET discord = ?, telegram = ?, favorite_mode = ? WHERE id = ? RETURNING *",
+    args: [data.discord.trim().slice(0, 64) || null, data.telegram.trim().slice(0, 64) || null, mode || null, user.id],
+  });
+  return toAccount(rows[0]);
+}
+
+export async function saveFortune(token: string | undefined, index: unknown): Promise<Account> {
+  const user = await requireUser(token);
+  if (typeof index !== "number" || !fortunes[index]) throw new AccountError("Некорректное предсказание.");
+  const db = await getDb();
+  const { rows } = await db.execute({
+    sql: "UPDATE users SET fortune = ?, fortune_at = datetime('now') WHERE id = ? RETURNING *",
+    args: [index, user.id],
+  });
+  return toAccount(rows[0]);
+}
+
+export async function changePassword(
   token: string | undefined,
   currentPassword: string,
   newPassword: string
-): { ok: true } | { error: string } {
-  if (!token) return { error: "Нужно войти в профиль." };
-  const db = getDb();
-  const row = db
-    .prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?")
-    .get(token) as UserRow | undefined;
-  if (!row) return { error: "Нужно войти в профиль." };
-  const currentHash = hashPassword(currentPassword, row.password_salt);
-  const a = Buffer.from(currentHash, "hex");
-  const b = Buffer.from(row.password_hash, "hex");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return { error: "Текущий пароль неверный." };
-  const passErr = validatePassword(newPassword);
-  if (passErr) return { error: passErr };
+): Promise<Account> {
+  const user = await requireUser(token);
+  checkPassword(newPassword);
+  await limitAttempts(`password:${user.id}`, 10, 15);
+  if (!(await passwordMatches(currentPassword.slice(0, 64), String(user.password_salt), String(user.password_hash)))) {
+    throw new AccountError("Текущий пароль неверный.");
+  }
+  const db = await getDb();
   const salt = randomBytes(16).toString("hex");
-  const hash = hashPassword(newPassword, salt);
-  db.prepare("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?").run(hash, salt, row.id);
-  return { ok: true };
+  const hash = await hashPassword(newPassword, salt);
+  await db.batch(
+    [
+      { sql: "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?", args: [hash, salt, user.id] },
+      { sql: "DELETE FROM sessions WHERE user_id = ? AND token <> ?", args: [user.id, sha256(token ?? "")] },
+    ],
+    "write"
+  );
+  return toAccount(user);
 }

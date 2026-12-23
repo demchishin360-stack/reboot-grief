@@ -1,4 +1,5 @@
 import { INITIAL_STATUS, SERVER_ADDRESS } from "@/lib/server-config";
+import { AccountButton } from "@/components/account-button";
 import { CopyIpButton, HeroStatus, ModeOnline, StatOnlineValue } from "@/components/live-status";
 import { HeroScene, KagamiMochi } from "@/components/new-year-art";
 import { Omikuji } from "@/components/omikuji";
@@ -96,9 +97,7 @@ export default function Home() {
             <a href="#news">Новости</a>
             <a href="#contacts">Контакты</a>
           </nav>
-          <a className="btn btn-primary btn-small" href="/profile">
-            Профиль
-          </a>
+          <AccountButton />
         </div>
       </header>
 

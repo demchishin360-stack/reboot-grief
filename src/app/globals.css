@@ -1582,3 +1582,109 @@ button {
     min-height: 52vw;
   }
 }
+
+.account-button {
+  max-width: 200px;
+}
+
+.account-button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-layout .badges-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+
+.account-card:hover {
+  transform: none;
+}
+
+.account-auth {
+  width: min(480px, 100%);
+  margin: 0 auto;
+}
+
+.account-title {
+  font-size: clamp(28px, 4vw, 38px);
+}
+
+.account-tab {
+  cursor: pointer;
+}
+
+.account-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.account-form .account-error {
+  margin: 0;
+}
+
+.account-nick {
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+
+.account-retry,
+.profile-fortune-link {
+  margin-top: 20px;
+}
+
+.field-input option {
+  background: var(--bg-card);
+}
+
+.profile-avatar {
+  flex: 0 0 72px;
+}
+
+.profile-avatar-letter {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  font-size: 32px;
+  font-weight: 900;
+}
+
+.profile-fortune {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.profile-fortune-kanji {
+  padding: 12px 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--vermilion);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  writing-mode: vertical-rl;
+}
+
+@media (max-width: 720px) {
+  .account-main {
+    padding: 110px 0 60px;
+  }
+
+  .account-card {
+    padding: 22px;
+  }
+
+  .account-profile-head {
+    flex-direction: column;
+  }
+
+  .account-nick {
+    font-size: 22px;
+  }
+
+  .account-button {
+    max-width: 130px;
+    padding: 12px 14px;
+  }
+}
