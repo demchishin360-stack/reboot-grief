@@ -37,7 +37,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Аккаунты
 
-Профиль работает на Vercel. Версия для GitHub Pages статическая: её кнопка «Профиль» ведёт на `https://rebootgrief.vercel.app/profile`, а файлы `*.server.ts` и `*.server.tsx` в неё не попадают.
+Профиль работает на Vercel. Версия для GitHub Pages статическая: её кнопка «Профиль» ведёт на `https://rebootgrief.vercel.app/profile`, а папки `src/app/api` и `src/app/profile` удаляются перед сборкой в `.github/workflows/pages.yml`.
 
 Переменные окружения:
 

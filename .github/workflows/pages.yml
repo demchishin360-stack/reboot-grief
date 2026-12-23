@@ -22,6 +22,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Leave out pages that need a server
+        run: rm -r src/app/api src/app/profile
       - run: npm run build
         env:
           GITHUB_PAGES: "true"
